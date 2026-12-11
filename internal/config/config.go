@@ -22,9 +22,13 @@ type GitHub struct {
 // Config holds the gateway settings.
 type Config struct {
 	Storage
-	HTTPAddr   string
-	JWTKeyFile string
-	RoutesFile string
+	HTTPAddr    string
+	MetricsAddr string
+	// TLS is enabled when both files are set.
+	TLSCertFile string
+	TLSKeyFile  string
+	JWTKeyFile  string
+	RoutesFile  string
 	// GitHub is empty when GitHub login is disabled.
 	GitHub GitHub
 
@@ -95,10 +99,11 @@ func LoadStorage(getenv func(string) string) (Storage, error) {
 func Load(getenv func(string) string) (Config, error) {
 	r := &reader{getenv: getenv}
 	cfg := Config{
-		Storage:    r.storage(),
-		HTTPAddr:   r.required("HTTP_ADDR"),
-		JWTKeyFile: r.required("JWT_PRIVATE_KEY_FILE"),
-		RoutesFile: r.required("ROUTES_FILE"),
+		Storage:     r.storage(),
+		HTTPAddr:    r.required("HTTP_ADDR"),
+		MetricsAddr: r.required("METRICS_ADDR"),
+		JWTKeyFile:  r.required("JWT_PRIVATE_KEY_FILE"),
+		RoutesFile:  r.required("ROUTES_FILE"),
 
 		RateLimitRequests: int(r.count("RATE_LIMIT_REQUESTS")),
 		RateLimitWindow:   r.duration("RATE_LIMIT_WINDOW"),
@@ -106,6 +111,10 @@ func Load(getenv func(string) string) (Config, error) {
 		BreakerFailures:   r.count("BREAKER_FAILURES"),
 		BreakerCooldown:   r.duration("BREAKER_COOLDOWN"),
 	}
+	if r.getenv("TLS_CERT_FILE") != "" || r.getenv("TLS_KEY_FILE") != "" {
+		cfg.TLSCertFile, cfg.TLSKeyFile = r.required("TLS_CERT_FILE"), r.required("TLS_KEY_FILE")
+	}
+
 	// GitHub login is optional, but a partial setup is a mistake. The redirect
 	// URL alone does not enable it.
 	if r.getenv("GITHUB_CLIENT_ID") != "" || r.getenv("GITHUB_CLIENT_SECRET") != "" {

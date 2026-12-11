@@ -12,7 +12,7 @@ func env(m map[string]string) func(string) string {
 
 func complete() map[string]string {
 	return map[string]string{
-		"HTTP_ADDR": ":8080", "DATABASE_URL": "db", "REDIS_URL": "redis",
+		"HTTP_ADDR": ":8080", "METRICS_ADDR": ":9090", "DATABASE_URL": "db", "REDIS_URL": "redis",
 		"JWT_PRIVATE_KEY_FILE": "key", "ROUTES_FILE": "routes",
 		"RATE_LIMIT_REQUESTS": "100", "RATE_LIMIT_WINDOW": "1m",
 		"UPSTREAM_TIMEOUT": "10s", "BREAKER_FAILURES": "5", "BREAKER_COOLDOWN": "30s",
@@ -47,6 +47,14 @@ func TestLoadGitHubIsAllOrNothing(t *testing.T) {
 	values := complete()
 	values["GITHUB_CLIENT_ID"] = "id"
 	if _, err := Load(env(values)); err == nil || !strings.Contains(err.Error(), "GITHUB_CLIENT_SECRET") {
+		t.Fatalf("Load() error = %v", err)
+	}
+}
+
+func TestLoadTLSNeedsBothFiles(t *testing.T) {
+	values := complete()
+	values["TLS_CERT_FILE"] = "cert"
+	if _, err := Load(env(values)); err == nil || !strings.Contains(err.Error(), "TLS_KEY_FILE") {
 		t.Fatalf("Load() error = %v", err)
 	}
 }

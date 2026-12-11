@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net/http"
@@ -94,6 +95,7 @@ func run(log zerolog.Logger) error {
 		github = auth.NewGitHub(cfg.GitHub.ClientID, cfg.GitHub.ClientSecret, cfg.GitHub.RedirectURL)
 	}
 
+	metrics := server.NewMetrics()
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.New(server.Options{
@@ -102,6 +104,7 @@ func run(log zerolog.Logger) error {
 			Sessions: auth.NewSessions(cache),
 			Tokens:   tokens,
 			Routes:   routes,
+			Metrics:  metrics,
 			GitHub:   github,
 			Limiter:  limit.New(cache, cfg.RateLimitRequests, cfg.RateLimitWindow),
 
@@ -116,13 +119,43 @@ func run(log zerolog.Logger) error {
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       time.Minute,
 	}
-	return serve(ctx, log, srv)
+	if cfg.TLSCertFile != "" {
+		certificate, err := tls.LoadX509KeyPair(cfg.TLSCertFile, cfg.TLSKeyFile)
+		if err != nil {
+			return fmt.Errorf("TLS certificate: %w", err)
+		}
+		srv.TLSConfig = server.TLSConfig()
+		srv.TLSConfig.Certificates = []tls.Certificate{certificate}
+	}
+
+	// Metrics have their own port, so that they are not exposed with the API.
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", metrics.Handler())
+	metricsSrv := &http.Server{Addr: cfg.MetricsAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	failed := make(chan error, 2)
+	for _, s := range []*http.Server{srv, metricsSrv} {
+		// A failure of one server stops the other.
+		go func() {
+			defer cancel()
+			failed <- serve(ctx, log, s)
+		}()
+	}
+	return errors.Join(<-failed, <-failed)
 }
 
 // serve runs srv until it fails or ctx is cancelled, then drains it.
 func serve(ctx context.Context, log zerolog.Logger, srv *http.Server) error {
 	failed := make(chan error, 1)
-	go func() { failed <- srv.ListenAndServe() }()
+	go func() {
+		if srv.TLSConfig != nil {
+			failed <- srv.ListenAndServeTLS("", "")
+			return
+		}
+		failed <- srv.ListenAndServe()
+	}()
 	log.Info().Str("addr", srv.Addr).Msg("listening")
 
 	select {

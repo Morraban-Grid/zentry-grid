@@ -30,6 +30,8 @@ type Options struct {
 	Sessions *auth.Sessions
 	Tokens   *auth.Tokens
 	Routes   []config.Route
+	// Metrics records the requests when set.
+	Metrics *Metrics
 	// GitHub enables GitHub login when set.
 	GitHub  *auth.GitHub
 	Limiter *limit.Limiter
@@ -42,7 +44,11 @@ type Options struct {
 // New returns the gateway router.
 func New(o Options) http.Handler {
 	r := chi.NewRouter()
-	r.Use(logRequests(o.Logger), middleware.Recoverer)
+	r.Use(logRequests(o.Logger))
+	if o.Metrics != nil {
+		r.Use(o.Metrics.record)
+	}
+	r.Use(middleware.Recoverer)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
