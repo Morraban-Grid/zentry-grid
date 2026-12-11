@@ -3,7 +3,10 @@ package server
 import (
 	"context"
 	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +14,7 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/Morraban-Grid/zentry-grid/internal/auth"
 	"github.com/Morraban-Grid/zentry-grid/internal/store"
 	"github.com/Morraban-Grid/zentry-grid/internal/testenv"
 )
@@ -29,7 +33,16 @@ func newFixture(t *testing.T) fixture {
 	if err := users.Migrate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	return fixture{users: users, handler: New(Options{Logger: zerolog.Nop(), Users: users})}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens, err := auth.NewTokens(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessions := auth.NewSessions(testenv.Redis(t))
+	return fixture{users: users, handler: New(Options{Logger: zerolog.Nop(), Users: users, Sessions: sessions, Tokens: tokens})}
 }
 
 func newEmail() string { return strings.ToLower(rand.Text()) + "@example.com" }

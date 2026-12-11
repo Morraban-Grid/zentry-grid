@@ -10,6 +10,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/rs/zerolog"
+
+	"github.com/Morraban-Grid/zentry-grid/internal/auth"
 )
 
 // Check reports whether a dependency is reachable.
@@ -19,8 +21,10 @@ type Check func(context.Context) error
 type Options struct {
 	Logger zerolog.Logger
 	// Checks are the dependencies that must answer for the service to be ready.
-	Checks map[string]Check
-	Users  Users
+	Checks   map[string]Check
+	Users    Users
+	Sessions *auth.Sessions
+	Tokens   *auth.Tokens
 }
 
 // New returns the gateway router.
@@ -32,8 +36,11 @@ func New(o Options) http.Handler {
 	})
 	r.Get("/readyz", ready(o))
 
-	h := handlers{log: o.Logger, users: o.Users}
+	h := handlers{log: o.Logger, users: o.Users, sessions: o.Sessions, tokens: o.Tokens}
 	r.Post("/auth/register", h.register)
+	r.Post("/auth/login", h.login)
+	r.Post("/auth/refresh", h.refresh)
+	r.With(h.authenticate).Post("/auth/logout", h.logout)
 	return r
 }
 

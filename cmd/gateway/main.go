@@ -15,6 +15,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 
+	"github.com/Morraban-Grid/zentry-grid/internal/auth"
 	"github.com/Morraban-Grid/zentry-grid/internal/config"
 	"github.com/Morraban-Grid/zentry-grid/internal/server"
 	"github.com/Morraban-Grid/zentry-grid/internal/store"
@@ -55,11 +56,22 @@ func run(log zerolog.Logger) error {
 	cache := redis.NewClient(redisOptions)
 	defer func() { _ = cache.Close() }()
 
+	pem, err := os.ReadFile(cfg.JWTKeyFile)
+	if err != nil {
+		return fmt.Errorf("signing key: %w", err)
+	}
+	tokens, err := auth.NewTokens(pem)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           server.New(server.Options{
-			Logger: log,
-			Users:  users,
+		Addr: cfg.HTTPAddr,
+		Handler: server.New(server.Options{
+			Logger:   log,
+			Users:    users,
+			Sessions: auth.NewSessions(cache),
+			Tokens:   tokens,
 			Checks: map[string]server.Check{
 				"postgres": db.Ping,
 				"redis":    func(ctx context.Context) error { return cache.Ping(ctx).Err() },

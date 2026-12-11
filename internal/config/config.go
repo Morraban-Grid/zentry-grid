@@ -11,6 +11,7 @@ type Config struct {
 	HTTPAddr    string
 	DatabaseURL string
 	RedisURL    string
+	JWTKeyFile  string
 }
 
 // Load reads the settings using getenv and reports every missing variable.
@@ -28,6 +29,7 @@ func Load(getenv func(string) string) (Config, error) {
 		HTTPAddr:    required("HTTP_ADDR"),
 		DatabaseURL: required("DATABASE_URL"),
 		RedisURL:    required("REDIS_URL"),
+		JWTKeyFile:  required("JWT_PRIVATE_KEY_FILE"),
 	}
 	if len(missing) > 0 {
 		return Config{}, fmt.Errorf("missing environment variables: %s", strings.Join(missing, ", "))

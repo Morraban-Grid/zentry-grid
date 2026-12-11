@@ -4,7 +4,9 @@ go 1.27.4
 
 require (
 	github.com/go-chi/chi/v5 v5.5.0
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/leanovate/gopter v0.2.11
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/rs/zerolog v1.35.1
 	golang.org/x/crypto v0.61.0

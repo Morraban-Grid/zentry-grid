@@ -2,9 +2,11 @@
 package auth
 
 import (
+	"crypto/rand"
 	"errors"
 	"net/mail"
 	"strings"
+	"sync"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -38,4 +40,25 @@ func HashPassword(password string) (string, error) {
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
 	return string(hash), err
+}
+
+// dummyHash lets a login for a missing account cost as much as a real one.
+var dummyHash = sync.OnceValue(func() []byte {
+	hash, err := bcrypt.GenerateFromPassword([]byte(rand.Text()), bcryptCost)
+	if err != nil {
+		panic(err)
+	}
+	return hash
+})
+
+// CheckPassword reports whether password matches hash. An empty hash never
+// matches, but takes the same time as a wrong password.
+func CheckPassword(hash, password string) bool {
+	known := hash != "" && len(password) <= maxPassword
+	target := []byte(hash)
+	if !known {
+		target = dummyHash()
+	}
+	err := bcrypt.CompareHashAndPassword(target, []byte(password))
+	return known && err == nil
 }

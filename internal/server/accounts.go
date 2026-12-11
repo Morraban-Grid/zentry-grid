@@ -15,11 +15,15 @@ import (
 // Users is the account storage the handlers need.
 type Users interface {
 	CreateUser(ctx context.Context, email, passwordHash string) (store.User, error)
+	UserByEmail(ctx context.Context, email string) (store.User, error)
+	Roles(ctx context.Context, userID string) ([]string, error)
 }
 
 type handlers struct {
-	log   zerolog.Logger
-	users Users
+	log      zerolog.Logger
+	users    Users
+	sessions *auth.Sessions
+	tokens   *auth.Tokens
 }
 
 type credentials struct {
