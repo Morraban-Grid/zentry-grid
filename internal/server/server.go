@@ -12,6 +12,8 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/Morraban-Grid/zentry-grid/internal/auth"
+	"github.com/Morraban-Grid/zentry-grid/internal/config"
+	"github.com/Morraban-Grid/zentry-grid/internal/proxy"
 	"github.com/Morraban-Grid/zentry-grid/internal/store"
 )
 
@@ -26,6 +28,9 @@ type Options struct {
 	Users    Users
 	Sessions *auth.Sessions
 	Tokens   *auth.Tokens
+	Routes   []config.Route
+	// Transport sends the proxied requests. Nil means the default one.
+	Transport http.RoundTripper
 }
 
 // New returns the gateway router.
@@ -47,7 +52,22 @@ func New(o Options) http.Handler {
 		r.Put("/", h.assignRole)
 		r.Delete("/", h.removeRole)
 	})
+	for _, route := range o.Routes {
+		forward := proxy.New(route.Upstream, o.Transport, o.Logger)
+		guarded := h.authenticate(require(route.Role)(identify(forward)))
+		r.Handle(route.Prefix, guarded)
+		r.Handle(route.Prefix+"/*", guarded)
+	}
 	return r
+}
+
+// identify passes the authenticated user on to the proxy.
+func identify(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		claims := claimsFrom(r.Context())
+		ctx := proxy.WithIdentity(r.Context(), proxy.Identity{UserID: claims.Subject, Roles: claims.Roles})
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 func ready(o Options) http.HandlerFunc {

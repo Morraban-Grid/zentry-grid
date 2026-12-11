@@ -17,6 +17,7 @@ type Config struct {
 	Storage
 	HTTPAddr   string
 	JWTKeyFile string
+	RoutesFile string
 }
 
 // reader collects the names of missing variables, to report them all at once.
@@ -58,6 +59,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Storage:    r.storage(),
 		HTTPAddr:   r.required("HTTP_ADDR"),
 		JWTKeyFile: r.required("JWT_PRIVATE_KEY_FILE"),
+		RoutesFile: r.required("ROUTES_FILE"),
 	}
 	return cfg, r.err()
 }

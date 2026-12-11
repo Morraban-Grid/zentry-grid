@@ -27,7 +27,7 @@ type fixture struct {
 	users   *store.Store
 }
 
-func newFixture(t *testing.T) fixture {
+func newFixture(t *testing.T, configure ...func(*Options)) fixture {
 	t.Helper()
 	users := store.New(testenv.Postgres(t))
 	if err := users.Migrate(context.Background()); err != nil {
@@ -42,7 +42,11 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	sessions := auth.NewSessions(testenv.Redis(t))
-	return fixture{users: users, handler: New(Options{Logger: zerolog.Nop(), Users: users, Sessions: sessions, Tokens: tokens})}
+	options := Options{Logger: zerolog.Nop(), Users: users, Sessions: sessions, Tokens: tokens}
+	for _, c := range configure {
+		c(&options)
+	}
+	return fixture{users: users, handler: New(options)}
 }
 
 func newEmail() string { return strings.ToLower(rand.Text()) + "@example.com" }

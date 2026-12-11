@@ -72,6 +72,15 @@ func run(log zerolog.Logger) error {
 		return err
 	}
 
+	routeFile, err := os.ReadFile(cfg.RoutesFile)
+	if err != nil {
+		return fmt.Errorf("route file: %w", err)
+	}
+	routes, err := config.ParseRoutes(routeFile)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.New(server.Options{
@@ -79,6 +88,7 @@ func run(log zerolog.Logger) error {
 			Users:    users,
 			Sessions: auth.NewSessions(cache),
 			Tokens:   tokens,
+			Routes:   routes,
 			Checks: map[string]server.Check{
 				"postgres": db.Ping,
 				"redis":    func(ctx context.Context) error { return cache.Ping(ctx).Err() },

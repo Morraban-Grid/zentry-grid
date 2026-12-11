@@ -8,8 +8,10 @@ services:
       DATABASE_URL: postgres://zentry:${POSTGRES_PASSWORD:?run scripts/setup.sh}@postgres:5432/zentry?sslmode=disable
       REDIS_URL: redis://redis:6379/0
       JWT_PRIVATE_KEY_FILE: /run/secrets/jwt.pem
+      ROUTES_FILE: /etc/zentry-grid/routes.json
     volumes:
       - ./keys/jwt.pem:/run/secrets/jwt.pem:ro
+      - ./routes.json:/etc/zentry-grid/routes.json:ro
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -18,6 +20,12 @@ services:
       redis:
         condition: service_healthy
     restart: on-failure
+
+  echo:
+    build: .
+    entrypoint: ["/usr/local/bin/echo"]
+    environment:
+      HTTP_ADDR: ":9000"
 
   postgres:
     image: postgres:17-alpine

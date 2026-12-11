@@ -1,0 +1,6 @@
+{
+  "routes": [
+    { "prefix": "/api/orders", "upstream": "http://echo:9000", "role": "user" },
+    { "prefix": "/api/reports", "upstream": "http://echo:9000", "role": "admin" }
+  ]
+}
