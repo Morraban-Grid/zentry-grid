@@ -5,7 +5,7 @@ Status: **approved**
 Implements [design.md](design.md). Tasks are done in order. A task is complete when its tests pass and the build is clean.
 
 - [x] **1. Skeleton and CI.** Go module, configuration from environment variables, JSON logs, health endpoints, GitHub Actions running build, tests, `golangci-lint` and `gosec`. (C2, C3, R14, R15, Q2)
-- [ ] **2. Local environment.** Dockerfile, Docker Compose with PostgreSQL and Redis, RSA key script, complete `.env.example`. (C1, C5)
+- [x] **2. Local environment.** Dockerfile, Docker Compose with PostgreSQL and Redis, RSA key script, complete `.env.example`. (C1, C5)
 - [ ] **3. Accounts.** Database schema, registration, password hashing, default role. (R1, R7)
 - [ ] **4. Sessions.** Login, access and refresh tokens, rotation, logout, token properties. (R2, R3, R4, R5, Q3)
 - [ ] **5. Roles.** Authorization middleware, role administration, `grant-admin` command. (R8, R9)

@@ -10,7 +10,7 @@ func env(m map[string]string) func(string) string {
 }
 
 func TestLoad(t *testing.T) {
-	cfg, err := Load(env(map[string]string{"HTTP_ADDR": ":8080"}))
+	cfg, err := Load(env(map[string]string{"HTTP_ADDR": ":8080", "DATABASE_URL": "db", "REDIS_URL": "redis"}))
 	if err != nil || cfg.HTTPAddr != ":8080" {
 		t.Fatalf("Load() = %+v, %v", cfg, err)
 	}

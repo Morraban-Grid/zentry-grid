@@ -4,12 +4,15 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 
 	"github.com/Morraban-Grid/zentry-grid/internal/config"
@@ -33,9 +36,28 @@ func run(log zerolog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	db, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("database settings: %w", err)
+	}
+	defer db.Close()
+
+	redisOptions, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		return errors.New("invalid REDIS_URL")
+	}
+	cache := redis.NewClient(redisOptions)
+	defer func() { _ = cache.Close() }()
+
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           server.New(server.Options{Logger: log}),
+		Handler:           server.New(server.Options{
+			Logger: log,
+			Checks: map[string]server.Check{
+				"postgres": db.Ping,
+				"redis":    func(ctx context.Context) error { return cache.Ping(ctx).Err() },
+			},
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       time.Minute,
 	}
