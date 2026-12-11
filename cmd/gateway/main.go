@@ -1,0 +1,63 @@
+// Command gateway runs the zentry-grid API gateway.
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/rs/zerolog"
+
+	"github.com/Morraban-Grid/zentry-grid/internal/config"
+	"github.com/Morraban-Grid/zentry-grid/internal/server"
+)
+
+func main() {
+	log := zerolog.New(os.Stdout).With().Timestamp().Logger()
+	if err := run(log); err != nil {
+		log.Error().Err(err).Msg("gateway stopped")
+		os.Exit(1)
+	}
+}
+
+func run(log zerolog.Logger) error {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	srv := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           server.New(server.Options{Logger: log}),
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       time.Minute,
+	}
+	return serve(ctx, log, srv)
+}
+
+// serve runs srv until it fails or ctx is cancelled, then drains it.
+func serve(ctx context.Context, log zerolog.Logger, srv *http.Server) error {
+	failed := make(chan error, 1)
+	go func() { failed <- srv.ListenAndServe() }()
+	log.Info().Str("addr", srv.Addr).Msg("listening")
+
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdown); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}

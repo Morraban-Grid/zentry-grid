@@ -1,0 +1,78 @@
+// Package server builds the HTTP handlers of the gateway.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/rs/zerolog"
+)
+
+// Check reports whether a dependency is reachable.
+type Check func(context.Context) error
+
+// Options configures the router.
+type Options struct {
+	Logger zerolog.Logger
+	// Checks are the dependencies that must answer for the service to be ready.
+	Checks map[string]Check
+}
+
+// New returns the gateway router.
+func New(o Options) http.Handler {
+	r := chi.NewRouter()
+	r.Use(logRequests(o.Logger), middleware.Recoverer)
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	r.Get("/readyz", ready(o))
+	return r
+}
+
+func ready(o Options) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		for name, check := range o.Checks {
+			if err := check(ctx); err != nil {
+				o.Logger.Warn().Err(err).Str("dependency", name).Msg("not ready")
+				writeError(w, http.StatusServiceUnavailable, "not ready")
+				return
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	}
+}
+
+// logRequests logs one line per request. Only the path is recorded: query
+// strings and headers can carry credentials.
+func logRequests(log zerolog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+			next.ServeHTTP(ww, r)
+			log.Info().
+				Str("method", r.Method).
+				Str("path", r.URL.Path).
+				Int("status", ww.Status()).
+				Dur("duration_ms", time.Since(start)).
+				Msg("request")
+		})
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	// The status is already sent, so a write error cannot be reported to the client.
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
