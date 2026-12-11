@@ -15,6 +15,7 @@ import (
 
 	"github.com/Morraban-Grid/zentry-grid/internal/auth"
 	"github.com/Morraban-Grid/zentry-grid/internal/config"
+	"github.com/Morraban-Grid/zentry-grid/internal/limit"
 	"github.com/Morraban-Grid/zentry-grid/internal/server"
 	"github.com/Morraban-Grid/zentry-grid/internal/store"
 )
@@ -81,6 +82,13 @@ func run(log zerolog.Logger) error {
 		return err
 	}
 
+	transport, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return errors.New("unexpected default transport")
+	}
+	transport = transport.Clone()
+	transport.ResponseHeaderTimeout = cfg.UpstreamTimeout
+
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.New(server.Options{
@@ -89,6 +97,11 @@ func run(log zerolog.Logger) error {
 			Sessions: auth.NewSessions(cache),
 			Tokens:   tokens,
 			Routes:   routes,
+			Limiter:  limit.New(cache, cfg.RateLimitRequests, cfg.RateLimitWindow),
+
+			Transport:       transport,
+			BreakerFailures: cfg.BreakerFailures,
+			BreakerCooldown: cfg.BreakerCooldown,
 			Checks: map[string]server.Check{
 				"postgres": db.Ping,
 				"redis":    func(ctx context.Context) error { return cache.Ping(ctx).Err() },

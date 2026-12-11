@@ -9,6 +9,11 @@ services:
       REDIS_URL: redis://redis:6379/0
       JWT_PRIVATE_KEY_FILE: /run/secrets/jwt.pem
       ROUTES_FILE: /etc/zentry-grid/routes.json
+      RATE_LIMIT_REQUESTS: "100"
+      RATE_LIMIT_WINDOW: 1m
+      UPSTREAM_TIMEOUT: 10s
+      BREAKER_FAILURES: "5"
+      BREAKER_COOLDOWN: 30s
     volumes:
       - ./keys/jwt.pem:/run/secrets/jwt.pem:ro
       - ./routes.json:/etc/zentry-grid/routes.json:ro

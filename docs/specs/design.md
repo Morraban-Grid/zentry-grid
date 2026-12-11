@@ -105,6 +105,8 @@ Routes come from a JSON file:
 | `ROUTES_FILE` | Route definitions |
 | `HTTP_ADDR`, `METRICS_ADDR` | Listen addresses |
 | `RATE_LIMIT_REQUESTS`, `RATE_LIMIT_WINDOW` | Limits |
+| `UPSTREAM_TIMEOUT` | Time to wait for an upstream response |
+| `BREAKER_FAILURES`, `BREAKER_COOLDOWN` | Circuit breaker |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | Optional; enable TLS 1.3 |
 
 Secrets live in `.env`, which git ignores. `.env.example` lists the names without values.

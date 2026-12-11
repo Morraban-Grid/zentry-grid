@@ -13,6 +13,7 @@ import (
 
 	"github.com/Morraban-Grid/zentry-grid/internal/auth"
 	"github.com/Morraban-Grid/zentry-grid/internal/config"
+	"github.com/Morraban-Grid/zentry-grid/internal/limit"
 	"github.com/Morraban-Grid/zentry-grid/internal/proxy"
 	"github.com/Morraban-Grid/zentry-grid/internal/store"
 )
@@ -29,8 +30,11 @@ type Options struct {
 	Sessions *auth.Sessions
 	Tokens   *auth.Tokens
 	Routes   []config.Route
+	Limiter  *limit.Limiter
 	// Transport sends the proxied requests. Nil means the default one.
-	Transport http.RoundTripper
+	Transport       http.RoundTripper
+	BreakerFailures uint32
+	BreakerCooldown time.Duration
 }
 
 // New returns the gateway router.
@@ -42,23 +46,41 @@ func New(o Options) http.Handler {
 	})
 	r.Get("/readyz", ready(o))
 
-	h := handlers{log: o.Logger, users: o.Users, sessions: o.Sessions, tokens: o.Tokens}
-	r.Post("/auth/register", h.register)
-	r.Post("/auth/login", h.login)
-	r.Post("/auth/refresh", h.refresh)
-	r.With(h.authenticate).Post("/auth/logout", h.logout)
+	h := handlers{log: o.Logger, users: o.Users, sessions: o.Sessions, tokens: o.Tokens, limiter: o.Limiter}
+	r.Group(func(r chi.Router) {
+		r.Use(h.limitByIP)
+		r.Post("/auth/register", h.register)
+		r.Post("/auth/login", h.login)
+		r.Post("/auth/refresh", h.refresh)
+	})
+	r.With(h.authenticate, h.limitByUser).Post("/auth/logout", h.logout)
 	r.Route("/admin/users/{id}/roles/{role}", func(r chi.Router) {
-		r.Use(h.authenticate, require(store.RoleAdmin))
+		r.Use(h.authenticate, h.limitByUser, require(store.RoleAdmin))
 		r.Put("/", h.assignRole)
 		r.Delete("/", h.removeRole)
 	})
+	proxyRoutes(r, h, o)
+	return r
+}
+
+// proxyRoutes registers the configured routes. Routes with the same upstream
+// share its circuit breaker.
+func proxyRoutes(r chi.Router, h handlers, o Options) {
+	transport := o.Transport
+	if transport == nil {
+		transport = http.DefaultTransport
+	}
+	breakers := map[string]http.RoundTripper{}
 	for _, route := range o.Routes {
-		forward := proxy.New(route.Upstream, o.Transport, o.Logger)
-		guarded := h.authenticate(require(route.Role)(identify(forward)))
+		key := route.Upstream.Scheme + "://" + route.Upstream.Host
+		if breakers[key] == nil {
+			breakers[key] = proxy.NewBreaker(transport, o.BreakerFailures, o.BreakerCooldown)
+		}
+		forward := proxy.New(route.Upstream, breakers[key], o.Logger)
+		guarded := h.authenticate(h.limitByUser(require(route.Role)(identify(forward))))
 		r.Handle(route.Prefix, guarded)
 		r.Handle(route.Prefix+"/*", guarded)
 	}
-	return r
 }
 
 // identify passes the authenticated user on to the proxy.

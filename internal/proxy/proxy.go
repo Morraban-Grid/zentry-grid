@@ -3,6 +3,7 @@ package proxy
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -46,6 +47,10 @@ func New(upstream *url.URL, transport http.RoundTripper, log zerolog.Logger) htt
 			}
 		},
 		ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if errors.Is(err, ErrCircuitOpen) {
+				writeError(w, http.StatusServiceUnavailable, `{"error":"upstream unavailable"}`)
+				return
+			}
 			log.Warn().Err(err).Str("upstream", upstream.Host).Msg("upstream request failed")
 			writeError(w, http.StatusBadGateway, `{"error":"upstream unavailable"}`)
 		},

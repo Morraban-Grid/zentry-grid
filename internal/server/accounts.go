@@ -9,6 +9,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/Morraban-Grid/zentry-grid/internal/auth"
+	"github.com/Morraban-Grid/zentry-grid/internal/limit"
 	"github.com/Morraban-Grid/zentry-grid/internal/store"
 )
 
@@ -26,6 +27,7 @@ type handlers struct {
 	users    Users
 	sessions *auth.Sessions
 	tokens   *auth.Tokens
+	limiter  *limit.Limiter
 }
 
 type credentials struct {

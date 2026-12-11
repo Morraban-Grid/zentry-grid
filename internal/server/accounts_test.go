@@ -11,10 +11,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 
 	"github.com/Morraban-Grid/zentry-grid/internal/auth"
+	"github.com/Morraban-Grid/zentry-grid/internal/limit"
 	"github.com/Morraban-Grid/zentry-grid/internal/store"
 	"github.com/Morraban-Grid/zentry-grid/internal/testenv"
 )
@@ -25,6 +27,7 @@ var testPassword = rand.Text()
 type fixture struct {
 	handler http.Handler
 	users   *store.Store
+	tokens  *auth.Tokens
 }
 
 func newFixture(t *testing.T, configure ...func(*Options)) fixture {
@@ -41,12 +44,18 @@ func newFixture(t *testing.T, configure ...func(*Options)) fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sessions := auth.NewSessions(testenv.Redis(t))
-	options := Options{Logger: zerolog.Nop(), Users: users, Sessions: sessions, Tokens: tokens}
+	cache := testenv.Redis(t)
+	sessions := auth.NewSessions(cache)
+	options := Options{Logger: zerolog.Nop(), Users: users, Sessions: sessions, Tokens: tokens,
+		// High enough not to interfere with the other tests.
+		Limiter:         limit.New(cache, 1_000_000, time.Minute),
+		BreakerFailures: 5,
+		BreakerCooldown: time.Minute,
+	}
 	for _, c := range configure {
 		c(&options)
 	}
-	return fixture{users: users, handler: New(options)}
+	return fixture{users: users, tokens: options.Tokens, handler: New(options)}
 }
 
 func newEmail() string { return strings.ToLower(rand.Text()) + "@example.com" }
