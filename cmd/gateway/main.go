@@ -17,6 +17,7 @@ import (
 
 	"github.com/Morraban-Grid/zentry-grid/internal/config"
 	"github.com/Morraban-Grid/zentry-grid/internal/server"
+	"github.com/Morraban-Grid/zentry-grid/internal/store"
 )
 
 func main() {
@@ -42,6 +43,11 @@ func run(log zerolog.Logger) error {
 	}
 	defer db.Close()
 
+	users := store.New(db)
+	if err := users.Migrate(ctx); err != nil {
+		return err
+	}
+
 	redisOptions, err := redis.ParseURL(cfg.RedisURL)
 	if err != nil {
 		return errors.New("invalid REDIS_URL")
@@ -53,6 +59,7 @@ func run(log zerolog.Logger) error {
 		Addr:              cfg.HTTPAddr,
 		Handler:           server.New(server.Options{
 			Logger: log,
+			Users:  users,
 			Checks: map[string]server.Check{
 				"postgres": db.Ping,
 				"redis":    func(ctx context.Context) error { return cache.Ping(ctx).Err() },

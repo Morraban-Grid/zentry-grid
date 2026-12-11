@@ -20,6 +20,7 @@ type Options struct {
 	Logger zerolog.Logger
 	// Checks are the dependencies that must answer for the service to be ready.
 	Checks map[string]Check
+	Users  Users
 }
 
 // New returns the gateway router.
@@ -30,6 +31,9 @@ func New(o Options) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	r.Get("/readyz", ready(o))
+
+	h := handlers{log: o.Logger, users: o.Users}
+	r.Post("/auth/register", h.register)
 	return r
 }
 
