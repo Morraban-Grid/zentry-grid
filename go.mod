@@ -12,6 +12,7 @@ require (
 	github.com/rs/zerolog v1.35.1
 	github.com/sony/gobreaker/v2 v2.4.0
 	golang.org/x/crypto v0.61.0
+	golang.org/x/oauth2 v0.38.0
 )
 
 require (

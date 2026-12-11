@@ -73,6 +73,8 @@ Redis:
 
 ### GitHub login
 
+It is enabled only when its three variables are set.
+
 1. `/auth/github/login` stores a random `state` in a short-lived HttpOnly cookie and redirects to GitHub.
 2. The callback checks `state`, exchanges the code and reads the account ID and verified primary email.
 3. A known `github_id` logs in. Otherwise a new user is created.

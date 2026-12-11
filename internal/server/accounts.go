@@ -20,6 +20,8 @@ type Users interface {
 	Roles(ctx context.Context, userID string) ([]string, error)
 	AddRole(ctx context.Context, userID, role string) error
 	RemoveRole(ctx context.Context, userID, role string) error
+	UserByGitHubID(ctx context.Context, githubID int64) (store.User, error)
+	CreateGitHubUser(ctx context.Context, email string, githubID int64) (store.User, error)
 }
 
 type handlers struct {
@@ -28,6 +30,7 @@ type handlers struct {
 	sessions *auth.Sessions
 	tokens   *auth.Tokens
 	limiter  *limit.Limiter
+	github   *auth.GitHub
 }
 
 type credentials struct {

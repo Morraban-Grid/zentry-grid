@@ -42,3 +42,11 @@ func TestLoadReportsMissingVariables(t *testing.T) {
 		t.Fatalf("Load() error = %v, want it to name HTTP_ADDR", err)
 	}
 }
+
+func TestLoadGitHubIsAllOrNothing(t *testing.T) {
+	values := complete()
+	values["GITHUB_CLIENT_ID"] = "id"
+	if _, err := Load(env(values)); err == nil || !strings.Contains(err.Error(), "GITHUB_CLIENT_SECRET") {
+		t.Fatalf("Load() error = %v", err)
+	}
+}

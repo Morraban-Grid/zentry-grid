@@ -14,12 +14,19 @@ type Storage struct {
 	RedisURL    string
 }
 
+// GitHub holds the OAuth app settings.
+type GitHub struct {
+	ClientID, ClientSecret, RedirectURL string
+}
+
 // Config holds the gateway settings.
 type Config struct {
 	Storage
 	HTTPAddr   string
 	JWTKeyFile string
 	RoutesFile string
+	// GitHub is empty when GitHub login is disabled.
+	GitHub GitHub
 
 	RateLimitRequests int
 	RateLimitWindow   time.Duration
@@ -98,6 +105,15 @@ func Load(getenv func(string) string) (Config, error) {
 		UpstreamTimeout:   r.duration("UPSTREAM_TIMEOUT"),
 		BreakerFailures:   r.count("BREAKER_FAILURES"),
 		BreakerCooldown:   r.duration("BREAKER_COOLDOWN"),
+	}
+	// GitHub login is optional, but a partial setup is a mistake. The redirect
+	// URL alone does not enable it.
+	if r.getenv("GITHUB_CLIENT_ID") != "" || r.getenv("GITHUB_CLIENT_SECRET") != "" {
+		cfg.GitHub = GitHub{
+			ClientID:     r.required("GITHUB_CLIENT_ID"),
+			ClientSecret: r.required("GITHUB_CLIENT_SECRET"),
+			RedirectURL:  r.required("GITHUB_REDIRECT_URL"),
+		}
 	}
 	return cfg, r.err()
 }

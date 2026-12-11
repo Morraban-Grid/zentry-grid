@@ -30,7 +30,9 @@ type Options struct {
 	Sessions *auth.Sessions
 	Tokens   *auth.Tokens
 	Routes   []config.Route
-	Limiter  *limit.Limiter
+	// GitHub enables GitHub login when set.
+	GitHub  *auth.GitHub
+	Limiter *limit.Limiter
 	// Transport sends the proxied requests. Nil means the default one.
 	Transport       http.RoundTripper
 	BreakerFailures uint32
@@ -46,12 +48,16 @@ func New(o Options) http.Handler {
 	})
 	r.Get("/readyz", ready(o))
 
-	h := handlers{log: o.Logger, users: o.Users, sessions: o.Sessions, tokens: o.Tokens, limiter: o.Limiter}
+	h := handlers{log: o.Logger, users: o.Users, sessions: o.Sessions, tokens: o.Tokens, limiter: o.Limiter, github: o.GitHub}
 	r.Group(func(r chi.Router) {
 		r.Use(h.limitByIP)
 		r.Post("/auth/register", h.register)
 		r.Post("/auth/login", h.login)
 		r.Post("/auth/refresh", h.refresh)
+		if o.GitHub != nil {
+			r.Get("/auth/github/login", h.githubLogin)
+			r.Get("/auth/github/callback", h.githubCallback)
+		}
 	})
 	r.With(h.authenticate, h.limitByUser).Post("/auth/logout", h.logout)
 	r.Route("/admin/users/{id}/roles/{role}", func(r chi.Router) {

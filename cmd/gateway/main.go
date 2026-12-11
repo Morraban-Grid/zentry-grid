@@ -89,6 +89,11 @@ func run(log zerolog.Logger) error {
 	transport = transport.Clone()
 	transport.ResponseHeaderTimeout = cfg.UpstreamTimeout
 
+	var github *auth.GitHub
+	if cfg.GitHub.ClientID != "" {
+		github = auth.NewGitHub(cfg.GitHub.ClientID, cfg.GitHub.ClientSecret, cfg.GitHub.RedirectURL)
+	}
+
 	srv := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: server.New(server.Options{
@@ -97,6 +102,7 @@ func run(log zerolog.Logger) error {
 			Sessions: auth.NewSessions(cache),
 			Tokens:   tokens,
 			Routes:   routes,
+			GitHub:   github,
 			Limiter:  limit.New(cache, cfg.RateLimitRequests, cfg.RateLimitWindow),
 
 			Transport:       transport,
