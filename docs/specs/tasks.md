@@ -13,4 +13,4 @@ Implements [design.md](design.md). Tasks are done in order. A task is complete w
 - [x] **7. Resilience.** Shared rate limiting with its properties, circuit breakers. (R12, R13, Q3)
 - [x] **8. GitHub login.** OAuth2 flow, tested against a fake GitHub server. (R6)
 - [x] **9. Operations.** Prometheus metrics, optional TLS 1.3. (R16, Q1)
-- [ ] **10. Documentation.** README with setup, usage and API examples; check every requirement against its test.
+- [x] **10. Documentation.** README with setup, usage and API examples; check every requirement against its test.
