@@ -11,8 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/redis/go-redis/v9"
 	"github.com/rs/zerolog"
 
 	"github.com/Morraban-Grid/zentry-grid/internal/auth"
@@ -23,9 +21,24 @@ import (
 
 func main() {
 	log := zerolog.New(os.Stdout).With().Timestamp().Logger()
-	if err := run(log); err != nil {
+	if err := command(log, os.Args[1:]); err != nil {
 		log.Error().Err(err).Msg("gateway stopped")
 		os.Exit(1)
+	}
+}
+
+func command(log zerolog.Logger, args []string) error {
+	switch {
+	case len(args) == 0:
+		return run(log)
+	case len(args) == 2 && args[0] == "grant-admin":
+		if err := grantAdmin(context.Background(), args[1]); err != nil {
+			return err
+		}
+		log.Info().Msg("admin role granted")
+		return nil
+	default:
+		return errors.New("usage: gateway [grant-admin <email>]")
 	}
 }
 
@@ -38,23 +51,17 @@ func run(log zerolog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	db, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	db, cache, err := connect(ctx, cfg.Storage)
 	if err != nil {
-		return fmt.Errorf("database settings: %w", err)
+		return err
 	}
 	defer db.Close()
+	defer func() { _ = cache.Close() }()
 
 	users := store.New(db)
 	if err := users.Migrate(ctx); err != nil {
 		return err
 	}
-
-	redisOptions, err := redis.ParseURL(cfg.RedisURL)
-	if err != nil {
-		return errors.New("invalid REDIS_URL")
-	}
-	cache := redis.NewClient(redisOptions)
-	defer func() { _ = cache.Close() }()
 
 	pem, err := os.ReadFile(cfg.JWTKeyFile)
 	if err != nil {

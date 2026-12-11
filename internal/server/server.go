@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/Morraban-Grid/zentry-grid/internal/auth"
+	"github.com/Morraban-Grid/zentry-grid/internal/store"
 )
 
 // Check reports whether a dependency is reachable.
@@ -41,6 +42,11 @@ func New(o Options) http.Handler {
 	r.Post("/auth/login", h.login)
 	r.Post("/auth/refresh", h.refresh)
 	r.With(h.authenticate).Post("/auth/logout", h.logout)
+	r.Route("/admin/users/{id}/roles/{role}", func(r chi.Router) {
+		r.Use(h.authenticate, require(store.RoleAdmin))
+		r.Put("/", h.assignRole)
+		r.Delete("/", h.removeRole)
+	})
 	return r
 }
 

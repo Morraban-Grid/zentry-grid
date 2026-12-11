@@ -21,6 +21,12 @@ var (
 	ErrEmailTaken = errors.New("email already registered")
 )
 
+// Roles a user can have.
+const (
+	RoleUser  = "user"
+	RoleAdmin = "admin"
+)
+
 // User is an account. PasswordHash is empty for accounts without a password.
 type User struct {
 	ID           string

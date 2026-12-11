@@ -6,33 +6,58 @@ import (
 	"strings"
 )
 
-// Config holds the gateway settings.
-type Config struct {
-	HTTPAddr    string
+// Storage holds the connection settings.
+type Storage struct {
 	DatabaseURL string
 	RedisURL    string
-	JWTKeyFile  string
 }
 
-// Load reads the settings using getenv and reports every missing variable.
-func Load(getenv func(string) string) (Config, error) {
-	var missing []string
-	required := func(name string) string {
-		v := strings.TrimSpace(getenv(name))
-		if v == "" {
-			missing = append(missing, name)
-		}
-		return v
-	}
+// Config holds the gateway settings.
+type Config struct {
+	Storage
+	HTTPAddr   string
+	JWTKeyFile string
+}
 
+// reader collects the names of missing variables, to report them all at once.
+type reader struct {
+	getenv  func(string) string
+	missing []string
+}
+
+func (r *reader) required(name string) string {
+	v := strings.TrimSpace(r.getenv(name))
+	if v == "" {
+		r.missing = append(r.missing, name)
+	}
+	return v
+}
+
+func (r *reader) storage() Storage {
+	return Storage{DatabaseURL: r.required("DATABASE_URL"), RedisURL: r.required("REDIS_URL")}
+}
+
+func (r *reader) err() error {
+	if len(r.missing) > 0 {
+		return fmt.Errorf("missing environment variables: %s", strings.Join(r.missing, ", "))
+	}
+	return nil
+}
+
+// LoadStorage reads only the connection settings.
+func LoadStorage(getenv func(string) string) (Storage, error) {
+	r := &reader{getenv: getenv}
+	s := r.storage()
+	return s, r.err()
+}
+
+// Load reads all the settings using getenv.
+func Load(getenv func(string) string) (Config, error) {
+	r := &reader{getenv: getenv}
 	cfg := Config{
-		HTTPAddr:    required("HTTP_ADDR"),
-		DatabaseURL: required("DATABASE_URL"),
-		RedisURL:    required("REDIS_URL"),
-		JWTKeyFile:  required("JWT_PRIVATE_KEY_FILE"),
+		Storage:    r.storage(),
+		HTTPAddr:   r.required("HTTP_ADDR"),
+		JWTKeyFile: r.required("JWT_PRIVATE_KEY_FILE"),
 	}
-	if len(missing) > 0 {
-		return Config{}, fmt.Errorf("missing environment variables: %s", strings.Join(missing, ", "))
-	}
-	return cfg, nil
+	return cfg, r.err()
 }

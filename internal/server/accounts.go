@@ -17,6 +17,8 @@ type Users interface {
 	CreateUser(ctx context.Context, email, passwordHash string) (store.User, error)
 	UserByEmail(ctx context.Context, email string) (store.User, error)
 	Roles(ctx context.Context, userID string) ([]string, error)
+	AddRole(ctx context.Context, userID, role string) error
+	RemoveRole(ctx context.Context, userID, role string) error
 }
 
 type handlers struct {
